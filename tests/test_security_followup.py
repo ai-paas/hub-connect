@@ -239,3 +239,14 @@ def test_streamed_bodies_without_length_are_cut_off():
 def test_app_applies_the_configured_body_limit():
     limits = [m.kwargs["max_bytes"] for m in app.user_middleware if m.cls is BodySizeLimitMiddleware]
     assert limits == [app_settings.MAX_UPLOAD_SIZE]
+
+
+# --- 8. docker-compose: no privilege gain, no capabilities -------------------------
+
+def test_compose_services_drop_capabilities_and_privilege_gain():
+    import yaml
+    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    assert set(services) == {"redis", "hub-connect-api"}
+    for name, svc in services.items():
+        assert svc.get("cap_drop") == ["ALL"], name
+        assert "no-new-privileges:true" in svc.get("security_opt", []), name

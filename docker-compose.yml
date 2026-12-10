@@ -55,6 +55,11 @@ services:
     
     # Security
     user: "999:999"
+    # No privilege gain after start; both services run as non-root and need no capabilities.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     
     # Resource limits
     deploy:
@@ -73,6 +78,11 @@ services:
       dockerfile: Dockerfile
     container_name: hub-connect-api
     restart: unless-stopped
+    # No privilege gain after start; both services run as non-root and need no capabilities.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     
     # Depend on Redis being healthy
     depends_on:
