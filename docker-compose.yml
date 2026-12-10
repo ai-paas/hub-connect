@@ -10,6 +10,8 @@ services:
     
     # Password is required. It is written to a 0600 file at start, so it never
     # appears in the redis-server command line. Loopback only (host network).
+    # ACL: the "default" user is disabled. The app logs in as "hub-connect", which may
+    # only PING, INFO, GET and SET keys under tus_upload:* (what app/services uses).
     environment:
       REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required. Generate one with secrets.token_urlsafe(32)}"
 
@@ -19,7 +21,7 @@ services:
       - -c
       - >-
         umask 077 &&
-        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis-auth.conf &&
+        printf 'user default off\nuser hub-connect on >%s ~tus_upload:* resetchannels -@all +ping +info +get +set +client|setinfo\n' "$$REDIS_PASSWORD" > /tmp/redis-auth.conf &&
         exec redis-server /tmp/redis-auth.conf
         --bind 127.0.0.1 -::1
         --protected-mode yes
@@ -36,7 +38,7 @@ services:
 
     # Health check
     healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli -h 127.0.0.1 ping | grep -q PONG"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli --user hub-connect -h 127.0.0.1 ping | grep -q PONG"]
       interval: 30s
       timeout: 3s
       retries: 5
@@ -87,6 +89,7 @@ services:
       - REDIS_HOST=localhost
       - REDIS_PORT=6379
       - REDIS_DB=0
+      - REDIS_USERNAME=hub-connect
       # Kaggle credentials are passed through from .env if configured
       - KAGGLE_API_TOKEN=${KAGGLE_API_TOKEN:-}
       - KAGGLE_USERNAME=${KAGGLE_USERNAME:-}

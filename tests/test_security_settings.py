@@ -211,6 +211,7 @@ async def test_redis_password_is_passed_outside_the_url(monkeypatch):
     monkeypatch.setattr(rs.settings, "REDIS_HOST", "localhost")
     monkeypatch.setattr(rs.settings, "REDIS_PORT", 6379)
     monkeypatch.setattr(rs.settings, "REDIS_PASSWORD", "test-redis-password")
+    monkeypatch.setattr(rs.settings, "REDIS_USERNAME", "hub-connect")
     service = rs.RedisService()
 
     async def ping_ok():
@@ -219,4 +220,5 @@ async def test_redis_password_is_passed_outside_the_url(monkeypatch):
     monkeypatch.setattr(service, "ping", ping_ok)
     await service.initialize()
     assert captured["kwargs"]["password"] == "test-redis-password"
+    assert captured["kwargs"]["username"] == "hub-connect"
     assert "test-redis-password" not in captured["url"]

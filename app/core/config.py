@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     REDIS_PORT: Optional[int] = None
     REDIS_DB: int = 0
     REDIS_PASSWORD: Optional[str] = None  # required with REDIS_HOST unless development
+    REDIS_USERNAME: Optional[str] = None  # ACL user; docker-compose sets "hub-connect"
     
     # Tus protocol settings
     TUS_UPLOAD_BUCKET: str = "tus-uploads"
