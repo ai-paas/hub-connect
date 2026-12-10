@@ -153,6 +153,7 @@ python scripts/generate_password_hash.py   # 비밀번호는 프롬프트로 입
 ## 테스트
 
 ```bash
+pip install -r requirements-dev.txt   # pytest, 벤치마크 의존성(이미지에는 넣지 않음)
 pytest
 pytest --cov=app tests/
 ```

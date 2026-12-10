@@ -153,6 +153,7 @@ For full request/response details, use `/docs` as the source of truth.
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt   # pytest and benchmark deps (not in the image)
 pytest
 pytest --cov=app tests/
 ```
