@@ -26,8 +26,8 @@ FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install runtime dependencies. upgrade pulls Debian security fixes newer than the pinned base.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -40,6 +40,10 @@ WORKDIR /app
 # Copy Python packages from builder stage
 COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
+
+# pip is build-time only. Its vendored setuptools copy is flagged by scanners (CVE-2025-47273).
+# rm, not "pip uninstall": base (25.x) and builder (26.x) pip overlap here and uninstall removes only one.
+RUN rm -rf /usr/local/lib/python3.12/site-packages/pip /usr/local/lib/python3.12/site-packages/pip-*.dist-info /usr/local/bin/pip /usr/local/bin/pip3*
 
 # Copy application code
 COPY . .
