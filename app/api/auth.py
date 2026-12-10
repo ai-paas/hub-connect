@@ -1,10 +1,11 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.core.logging import log_auth_event
 from app.services.auth_service import authenticate_user, create_access_token
 
 router = APIRouter()
@@ -40,7 +41,7 @@ class Token(BaseModel):
             "content": {
                 "application/json": {
                     "example": {
-                        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                        "access_token": "<access-token>",
                         "token_type": "bearer",
                     }
                 }
@@ -72,8 +73,10 @@ class Token(BaseModel):
         },
     },
 )
-async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends()):
-    if not authenticate_user(form_data.username, form_data.password):
+async def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
+    ok = authenticate_user(form_data.username, form_data.password)
+    log_auth_event("login", form_data.username, request.client.host if request.client else "unknown", ok)
+    if not ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",

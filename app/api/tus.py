@@ -49,7 +49,6 @@ router = APIRouter()
         "| 필드 | 설명 |\n"
         "| --- | --- |\n"
         "| tus_service | Tus 서비스 사용 가능 상태입니다. |\n"
-        "| redis_status | Redis 연결 상태 상세 정보입니다. |\n"
         "| features | 재개 업로드, 대용량 업로드 지원 여부입니다. |\n"
         "| message | 현재 상태 설명 메시지입니다. |"
     ),
@@ -60,12 +59,6 @@ router = APIRouter()
                 "application/json": {
                     "example": {
                         "tus_service": "unavailable",
-                        "redis_status": {
-                            "connected": False,
-                            "error": "Unable to retrieve Redis connection information",
-                            "host": None,
-                            "port": None,
-                        },
                         "features": {
                             "resumable_uploads": False,
                             "large_file_support": False,
@@ -96,7 +89,7 @@ async def tus_health(
 ):
     """Check Tus service health status."""
     try:
-        redis_info = await redis_service.get_connection_info()
+        await redis_service.get_connection_info()  # reachability only; details stay internal
     except Exception as e:
         logger.error(f"Failed to build Tus health response: {e}")
         raise HTTPException(
@@ -110,7 +103,6 @@ async def tus_health(
     
     return {
         "tus_service": "available" if redis_service.is_available else "unavailable",
-        "redis_status": redis_info,
         "features": {
             "resumable_uploads": redis_service.is_available,
             "large_file_support": redis_service.is_available
@@ -151,6 +143,7 @@ if not (settings.REDIS_HOST and settings.REDIS_PORT):
     @router.api_route(
         "/files/{path:path}",
         methods=["GET", "POST", "PATCH", "HEAD", "DELETE"],
+        dependencies=[Depends(get_current_user)],  # no config hints for anonymous callers
         summary="Tus 업로드 비활성 응답",
         description=(
             "Redis가 설정되지 않은 환경에서 Tus 업로드 경로로 요청했을 때 반환되는 안내 응답입니다.\n\n"
