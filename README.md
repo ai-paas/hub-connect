@@ -87,7 +87,7 @@ AWS_REGION=ap-northeast-2
 - 운영(`ENVIRONMENT`가 `development`가 아님)에서는 `ADMIN_PASSWORD_HASH`가 필수이고, 평문 `ADMIN_PASSWORD`가 있으면 기동하지 않습니다.
 - `download_dir` 쿼리는 `DOWNLOAD_BASE_DIR` 아래 상대 경로만 허용합니다. `DOWNLOAD_BASE_DIR`를 비우면 `download_dir` 요청은 400입니다.
 - Ceph를 쓰는 경우 `STORAGE_TYPE=ceph`와 `CEPH_*` 값을 설정합니다.
-- Redis를 쓰는 경우 `REDIS_HOST`, `REDIS_PORT`를 설정합니다.
+- Redis를 쓰는 경우 `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`를 설정합니다. 운영에서는 `REDIS_PASSWORD`가 없으면 기동하지 않고, `docker-compose.yml`의 Redis도 이 값이 없으면 시작하지 않습니다.
 
 ### 2. 로컬 실행
 

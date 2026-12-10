@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     REDIS_HOST: Optional[str] = None
     REDIS_PORT: Optional[int] = None
     REDIS_DB: int = 0
+    REDIS_PASSWORD: Optional[str] = None  # required with REDIS_HOST unless development
     
     # Tus protocol settings
     TUS_UPLOAD_BUCKET: str = "tus-uploads"
@@ -111,6 +112,8 @@ class Settings(BaseSettings):
                 raise ValueError("Plain-text ADMIN_PASSWORD is only allowed with ENVIRONMENT=development. Remove it and keep ADMIN_PASSWORD_HASH")
         elif not hash_value and len(self.ADMIN_PASSWORD or "") < MIN_ADMIN_PASSWORD_LEN:
             raise ValueError(f"ADMIN_PASSWORD must be at least {MIN_ADMIN_PASSWORD_LEN} characters (or set ADMIN_PASSWORD_HASH)")
+        if self.REDIS_HOST and not self.REDIS_PASSWORD and not self.is_development:
+            raise ValueError(f"REDIS_PASSWORD is required when REDIS_HOST is set. Generate one: {_KEY_HINT}")
         return self
 
     @field_validator('HF_API_TOKEN')

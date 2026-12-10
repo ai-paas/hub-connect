@@ -1,8 +1,9 @@
-"""Regression tests for the 2026-12-10 security review fixes 1-3.
+"""Regression tests for the 2026-12-10 security review fixes.
 
 1. SECRET_KEY must be a real random value (no examples, >= 32 bytes).
 2. Outside ENVIRONMENT=development the admin login needs a bcrypt hash; plain text is refused.
 3. download_dir only writes under DOWNLOAD_BASE_DIR.
+7. Redis needs REDIS_PASSWORD outside development, passed outside the URL.
 """
 import os
 import secrets
@@ -30,6 +31,8 @@ def make_settings(**overrides):
         ENVIRONMENT="production",
         ADMIN_PASSWORD="",
         ADMIN_PASSWORD_HASH=GOOD_HASH,
+        REDIS_HOST=None,
+        REDIS_PASSWORD=None,
     )
     values.update(overrides)
     return Settings(**values)
@@ -181,3 +184,39 @@ async def test_model_download_checks_dir_before_downloading(base_dir):
 
     result = await service.download_model_file("owner/repo", "app/main.py", download_dir="models/x")
     assert os.path.realpath(result["file_path"]) == os.path.realpath(base_dir / "models" / "x" / "app" / "main.py")
+
+
+# --- 7. Redis password -----------------------------------------------------
+
+def test_redis_without_password_is_refused_outside_development():
+    with pytest.raises(ValidationError, match="REDIS_PASSWORD is required"):
+        make_settings(REDIS_HOST="localhost", REDIS_PORT=6379)
+    assert make_settings(REDIS_HOST="localhost", REDIS_PORT=6379, REDIS_PASSWORD="test-redis-password").REDIS_PASSWORD
+    assert make_settings(
+        ENVIRONMENT="development", ADMIN_PASSWORD=DEV_PASSWORD, ADMIN_PASSWORD_HASH="",
+        REDIS_HOST="localhost", REDIS_PORT=6379,
+    ).is_development
+
+
+async def test_redis_password_is_passed_outside_the_url(monkeypatch):
+    from app.services import redis_service as rs
+
+    captured = {}
+
+    def fake_from_url(url, **kwargs):
+        captured.update(url=url, kwargs=kwargs)
+        return object()
+
+    monkeypatch.setattr(rs.redis.ConnectionPool, "from_url", fake_from_url)
+    monkeypatch.setattr(rs.settings, "REDIS_HOST", "localhost")
+    monkeypatch.setattr(rs.settings, "REDIS_PORT", 6379)
+    monkeypatch.setattr(rs.settings, "REDIS_PASSWORD", "test-redis-password")
+    service = rs.RedisService()
+
+    async def ping_ok():
+        return True
+
+    monkeypatch.setattr(service, "ping", ping_ok)
+    await service.initialize()
+    assert captured["kwargs"]["password"] == "test-redis-password"
+    assert "test-redis-password" not in captured["url"]
