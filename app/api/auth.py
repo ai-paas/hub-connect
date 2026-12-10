@@ -40,7 +40,7 @@ class Token(BaseModel):
             "content": {
                 "application/json": {
                     "example": {
-                        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                        "access_token": "<access-token>",
                         "token_type": "bearer",
                     }
                 }
