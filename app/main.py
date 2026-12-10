@@ -18,6 +18,7 @@ from app.api.tus import router as tus_router
 from app.core.auth import get_current_user
 from app.core.config import settings
 from app.core.logging import logger, LoggingMiddleware
+from app.middleware.body_limit import BodySizeLimitMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.services.async_service_manager import service_manager
 from app.services.background_cache import background_cache_service
@@ -132,6 +133,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Added last so it runs first: oversized bodies are refused before anything reads them.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.MAX_UPLOAD_SIZE)
 
 
 # Exception handlers

@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     FORWARDED_ALLOW_IPS: str = "127.0.0.1"
     # /docs, /redoc, /openapi.json. Unset means on only when ENVIRONMENT=development.
     API_DOCS_ENABLED: Optional[bool] = None
+    # Largest request body in bytes; bigger requests get 413. Tus has its own TUS_MAX_FILE_SIZE.
+    MAX_UPLOAD_SIZE: int = 10 * 1024**3
     CACHE_TIMEOUT: int = 3600
     CACHE_REFRESH_INTERVAL: int = 3600  # Background cache refresh interval (seconds)
     GROUPS: List[str] = ["region", "other", "library", "license", "language", "dataset", "pipeline_tag", "deploy"]

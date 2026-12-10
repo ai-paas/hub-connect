@@ -144,6 +144,18 @@ def setup_logging():
             error_handler.setFormatter(formatter)
             error_handler.setLevel(logging.ERROR)
             
+            # 4. 감사 로그 (로그인 성공과 실패). 루트로도 전파해 콘솔(컨테이너 로그)에 함께 남긴다
+            audit_handler = RotatingFileHandler(
+                "logs/audit.log",
+                maxBytes=10*1024*1024,  # 10MB
+                backupCount=10
+            )
+            audit_handler.setFormatter(api_formatter)
+            audit_handler.setLevel(logging.INFO)
+            audit_logger = logging.getLogger("audit")
+            audit_logger.handlers.clear()
+            audit_logger.addHandler(audit_handler)
+
             file_handlers = [app_handler, api_handler, error_handler]
             
         except (PermissionError, OSError) as e:
@@ -193,6 +205,16 @@ logger, request_filter = setup_logging()
 def log_external_api_call(url: str, method: str, params: dict = None, data: dict = None):
     api_logger = logging.getLogger("api_calls")
     api_logger.info(f"External API Call - URL: {url}, Method: {method}, Params: {params}, Data: {data}")
+
+def log_auth_event(event: str, username: str, client_ip: str, success: bool):
+    """Audit line for authentication. Never pass secrets; username is length-capped and repr-escaped."""
+    audit_logger = logging.getLogger("audit")
+    audit_logger.setLevel(logging.INFO)
+    audit_logger.info(
+        "AUDIT %s outcome=%s user=%r ip=%s",
+        event, "success" if success else "failure", (username or "")[:64], client_ip,
+    )
+
 
 # Function to log API requests
 def log_api_request(method: str, path: str, status_code: int, user: str = None):
