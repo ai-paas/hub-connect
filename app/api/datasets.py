@@ -270,7 +270,7 @@ async def get_dataset_files(
                 "| filename | path | Y | 다운로드할 파일 경로입니다. | README.md |\n"
                 "| market | query | Y | 대상 마켓 이름입니다. | huggingface |\n"
                 "| revision | query | N | 다운로드할 리비전입니다. | main |\n"
-                "| download_dir | query | N | 서버 내 저장 경로입니다. | C:/downloads/datasets |\n\n"
+                "| download_dir | query | N | 서버 `DOWNLOAD_BASE_DIR` 아래 상대 경로입니다. 절대 경로, `~`, `..`는 400이며 `DOWNLOAD_BASE_DIR`가 없으면 400입니다. | datasets/squad |\n\n"
                 "### 응답 필드\n"
                 "| 항목 | 설명 |\n"
                 "| --- | --- |\n"
@@ -314,7 +314,7 @@ async def download_dataset_file(
         filename: str = Path(..., description="The name of the file to download"),
         market: str = Query(..., description="Market name (e.g., huggingface, kaggle)"),
         revision: Optional[str] = Query(None, description="The revision of the file to download"),
-        download_dir: Optional[str] = Query(None, description="Custom download directory path"),
+        download_dir: Optional[str] = Query(None, description="Relative directory under the server's DOWNLOAD_BASE_DIR (400 when unset)"),
         current_user: dict = Depends(get_current_user)
 ):
     try:
@@ -339,7 +339,7 @@ async def download_dataset_file(
                 "| revision | query | N | 다운로드할 리비전입니다. | main |\n"
                 "| allow_patterns | query | N | 포함할 파일 패턴 목록입니다. | data/* |\n"
                 "| ignore_patterns | query | N | 제외할 파일 패턴 목록입니다. | *.tmp |\n"
-                "| download_dir | query | N | 서버 내 저장 경로입니다. | C:/downloads/datasets |\n\n"
+                "| download_dir | query | N | 서버 `DOWNLOAD_BASE_DIR` 아래 상대 경로입니다. 절대 경로, `~`, `..`는 400이며 `DOWNLOAD_BASE_DIR`가 없으면 400입니다. | datasets/squad |\n\n"
                 "### 응답 필드\n"
                 "| 필드 | 설명 |\n"
                 "| --- | --- |\n"
@@ -391,7 +391,7 @@ async def download_dataset_snapshot(
         revision: Optional[str] = Query(None, description="The revision of the repository to download"),
         allow_patterns: Optional[List[str]] = Query(None, description="Patterns to allow for snapshot download"),
         ignore_patterns: Optional[List[str]] = Query(None, description="Patterns to ignore for snapshot download"),
-        download_dir: Optional[str] = Query(None, description="Custom download directory path"),
+        download_dir: Optional[str] = Query(None, description="Relative directory under the server's DOWNLOAD_BASE_DIR (400 when unset)"),
         current_user: dict = Depends(get_current_user)
 ):
     try:

@@ -49,6 +49,8 @@ class RedisService:
             try:
                 self.pool = redis.ConnectionPool.from_url(
                     f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}/{settings.REDIS_DB}",
+                    username=settings.REDIS_USERNAME or None,  # ACL user (None = "default")
+                    password=settings.REDIS_PASSWORD or None,  # kept out of the URL (logged elsewhere)
                     max_connections=20,
                     decode_responses=True,
                     retry_on_timeout=True,

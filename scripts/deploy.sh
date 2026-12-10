@@ -159,24 +159,10 @@ verify_redis_connection() {
 test_tus_endpoint() {
     info "Testing Tus upload endpoint..."
     
-    # Get auth token first
-    local auth_response=$(curl -s -X POST "http://localhost:8001/api/v1/auth/login" \
-        -H "Content-Type: application/json" \
-        -d '{"username":"admin","password":"admin123"}' 2>/dev/null || echo "")
-    
-    if [[ -n "$auth_response" ]] && echo "$auth_response" | grep -q "access_token"; then
-        local token=$(echo "$auth_response" | grep -o '"access_token":"[^"]*"' | cut -d'"' -f4)
-        
-        # Test Tus endpoint
-        local tus_response=$(curl -s -X POST "http://localhost:8001/api/v1/tus/files" \
-            -H "Authorization: Bearer $token" \
-            -H "Upload-Length: 1000" \
-            -H "Upload-Metadata: filename dGVzdC50eHQ=" 2>/dev/null || echo "")
-        
-        if [[ -n "$tus_response" ]]; then
-            log "Tus endpoint is working ✓"
-            return 0
-        fi
+    # Unauthenticated status check only: no credentials in this script.
+    if curl -s "http://localhost:8001/api/v1/tus/health" 2>/dev/null | grep -q '"tus_service":"available"'; then
+        log "Tus endpoint is working ✓"
+        return 0
     fi
     
     warn "Could not verify Tus endpoint (this is normal on first startup)"

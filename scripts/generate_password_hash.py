@@ -1,40 +1,34 @@
 #!/usr/bin/env python3
 """
-Password hash generation utility
+Generate ADMIN_PASSWORD_HASH (bcrypt) for .env.
 
 Usage:
-    python scripts/generate_password_hash.py [password]
-    
-Example:
-    python scripts/generate_password_hash.py admin123
+    python scripts/generate_password_hash.py
+
+The password is read from a hidden prompt, not a command-line argument, so it does
+not end up in shell history. It does not import app settings, so it works before
+.env is complete.
 """
 
-import logging
-import os
+import getpass
 import sys
 
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from passlib.context import CryptContext
 
-from app.services.auth_service import get_password_hash
+MIN_LEN = 15  # keep in sync with MIN_ADMIN_PASSWORD_LEN in app/core/config.py
+MAX_BYTES = 72  # bcrypt ignores bytes beyond 72
 
-# Script-specific logger configuration
-logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
-logger = logging.getLogger(__name__)
 
 def main():
-    if len(sys.argv) != 2:
-        logger.error("Usage: python generate_password_hash.py <password>")
-        logger.error("Example: python generate_password_hash.py admin123")
-        sys.exit(1)
-    
-    password = sys.argv[1]
-    hash_value = get_password_hash(password)
-    
-    logger.info("Password has been entered.")
-    logger.info(f"Hash value: {hash_value}")
-    logger.info("")
-    logger.info("Set this hash value in the .env file's ADMIN_PASSWORD_HASH:")
-    logger.info(f"ADMIN_PASSWORD_HASH={hash_value}")
+    password = getpass.getpass(f"Admin password ({MIN_LEN}+ characters): ")
+    if len(password) < MIN_LEN:
+        sys.exit(f"Password must be at least {MIN_LEN} characters.")
+    if len(password.encode()) > MAX_BYTES:
+        sys.exit(f"Password must be at most {MAX_BYTES} bytes (bcrypt limit).")
+    if getpass.getpass("Repeat: ") != password:
+        sys.exit("Passwords do not match.")
+    print(f"ADMIN_PASSWORD_HASH={CryptContext(schemes=['bcrypt']).hash(password)}")
+
 
 if __name__ == "__main__":
     main()

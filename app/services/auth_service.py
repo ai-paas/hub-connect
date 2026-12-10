@@ -1,3 +1,4 @@
+import hmac
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -41,27 +42,23 @@ def verify_token(token: str) -> Optional[dict]:
 
 def authenticate_user(username: str, password: str) -> bool:
     """
-    Authenticate admin user
-    
-    Authentication priority:
-    1. If ADMIN_PASSWORD_HASH is set, verify with hash (production)
-    2. If ADMIN_PASSWORD_HASH is empty, verify with plain text password (development)
+    Authenticate the single admin user.
+
+    1. ADMIN_PASSWORD_HASH (bcrypt) when set. Required outside development (see Settings).
+    2. Plain-text ADMIN_PASSWORD only when ENVIRONMENT=development.
+    The password is checked even when the username is wrong, and comparisons are
+    constant-time, so response timing does not reveal which part was wrong.
     """
-    if username == settings.ADMIN_USERNAME:
-        # 1. If hashed password is set, verify with hash (production)
-        hash_value = getattr(settings, 'ADMIN_PASSWORD_HASH', '')
-        if hash_value and hash_value.strip():  # If not empty string
-            try:
-                return verify_password(password, hash_value)
-            except Exception as e:
-                logger.warning("Hash verification failed")
-                return False
-        
-        # 2. If hash is empty or missing, verify with plain text password (development)
-        plain_password = getattr(settings, 'ADMIN_PASSWORD', '')
-        if plain_password:
-            if password == plain_password:
-                logger.info("Using development authentication mode")
-                return True
-    
-    return False
+    username_ok = hmac.compare_digest(username.encode(), settings.ADMIN_USERNAME.encode())
+    hash_value = (settings.ADMIN_PASSWORD_HASH or "").strip()
+    if hash_value:
+        try:
+            password_ok = verify_password(password, hash_value)
+        except Exception:
+            logger.warning("Hash verification failed")
+            return False
+    elif settings.is_development and settings.ADMIN_PASSWORD:
+        password_ok = hmac.compare_digest(password.encode(), settings.ADMIN_PASSWORD.encode())
+    else:
+        return False
+    return username_ok and password_ok

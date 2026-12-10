@@ -1,31 +1,46 @@
 services:
   # Redis service for Tus upload state management
   redis:
-    image: redis:7-alpine
+    # Pinned by digest: Redis 7.4.12 on Alpine 3.22.8 (built 2026-11-09; fixes CVE-2025-49844).
+    # To update: docker buildx imagetools inspect redis:7.4-alpine, then replace tag and digest.
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: hub-connect-redis
     restart: unless-stopped
     
     # Use host network mode for better performance (MTU optimization)
     network_mode: host
     
+    # Password is required. It is written to a 0600 file at start, so it never
+    # appears in the redis-server command line. Loopback only (host network).
+    # ACL: the "default" user is disabled. The app logs in as "hub-connect", which may
+    # only PING, INFO, GET and SET keys under tus_upload:* (what app/services uses).
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required. Generate one with secrets.token_urlsafe(32)}"
+
     # Redis configuration
-    command: >
-      redis-server
-      --appendonly yes
-      --appendfsync everysec
-      --maxmemory 512mb
-      --maxmemory-policy allkeys-lru
-      --timeout 300
-      --tcp-keepalive 60
-    
+    command:
+      - sh
+      - -c
+      - >-
+        umask 077 &&
+        printf 'user default off\nuser hub-connect on >%s ~tus_upload:* resetchannels -@all +ping +info +get +set +client|setinfo\n' "$$REDIS_PASSWORD" > /tmp/redis-auth.conf &&
+        exec redis-server /tmp/redis-auth.conf
+        --bind 127.0.0.1 -::1
+        --protected-mode yes
+        --appendonly yes
+        --appendfsync everysec
+        --maxmemory 512mb
+        --maxmemory-policy allkeys-lru
+        --timeout 300
+        --tcp-keepalive 60
+
     # Volumes for data persistence
     volumes:
       - redis_data:/data
-      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
-    
+
     # Health check
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli --user hub-connect -h 127.0.0.1 ping | grep -q PONG"]
       interval: 30s
       timeout: 3s
       retries: 5
@@ -76,6 +91,7 @@ services:
       - REDIS_HOST=localhost
       - REDIS_PORT=6379
       - REDIS_DB=0
+      - REDIS_USERNAME=hub-connect
       # Kaggle credentials are passed through from .env if configured
       - KAGGLE_API_TOKEN=${KAGGLE_API_TOKEN:-}
       - KAGGLE_USERNAME=${KAGGLE_USERNAME:-}
@@ -83,11 +99,12 @@ services:
       - KAGGLE_TIMEOUT=${KAGGLE_TIMEOUT:-30}
       - KAGGLE_DOWNLOAD_TIMEOUT=${KAGGLE_DOWNLOAD_TIMEOUT:-300}
     
-    # Volume mounts
+    # Volume mounts. The container runs as uid 10001; on the host run once:
+    #   sudo chown -R 10001:10001 logs data
+    # .env is not mounted: env_file above already passes every value.
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
-      - ./.env:/app/.env:ro
     
     # Health check
     healthcheck:

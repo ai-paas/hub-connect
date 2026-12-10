@@ -1,0 +1,6 @@
+# Tests and benchmarks only. The Docker image installs requirements.txt alone.
+-r requirements.txt
+pytest>=9.0.3
+pytest-asyncio>=1.0.0
+matplotlib~=3.7.0
+pandas~=2.3.3

@@ -236,7 +236,7 @@ async def api_model_files(model_id: str, market: str = Query(..., description="M
         "| model_id | path | Y | 모델 저장소 ID입니다. Kaggle은 4-세그먼트(`owner/model/framework/variation`)를 권장합니다. | google/bert/tensorFlow2/answer-equivalence-bem |\n"
         "| filename | query | Y | 다운로드할 파일명입니다. | config.json |\n"
         "| market | query | Y | 대상 마켓 이름입니다. | huggingface |\n"
-        "| download_dir | query | N | 서버 내 사용자 지정 다운로드 경로입니다. | C:/downloads/models |\n\n"
+        "| download_dir | query | N | 서버 `DOWNLOAD_BASE_DIR` 아래 상대 경로입니다. 절대 경로, `~`, `..`는 400이며 `DOWNLOAD_BASE_DIR`가 없으면 400입니다. | models/bert |\n\n"
         "### 응답 필드\n"
         "| 항목 | 설명 |\n"
         "| --- | --- |\n"
@@ -280,7 +280,7 @@ async def api_model_files(model_id: str, market: str = Query(..., description="M
         },
     },
 )
-async def download_model(model_id: str, filename: str, market: str = Query(..., description="Market name"), download_dir: Optional[str] = Query(None, description="Custom download directory path"), current_user: dict = Depends(get_current_user)):
+async def download_model(model_id: str, filename: str, market: str = Query(..., description="Market name"), download_dir: Optional[str] = Query(None, description="Relative directory under the server's DOWNLOAD_BASE_DIR (400 when unset)"), current_user: dict = Depends(get_current_user)):
     try:
         market_service = await get_async_market_service(market)
         return await market_service.download_model_file(model_id, filename, download_dir)
