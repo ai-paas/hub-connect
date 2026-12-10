@@ -65,6 +65,8 @@ logs/
 data/
 
 # Testing and benchmark output
+# Tests stay out of the image. To run them in it, mount them: -v "$PWD/tests:/app/tests:ro"
+tests/
 **/.pytest_cache/
 benchmarks/*.png
 benchmarks/*.csv
