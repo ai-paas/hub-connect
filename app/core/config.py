@@ -1,10 +1,22 @@
+import re
 from typing import Optional, List
 
-from pydantic import field_validator, ConfigDict
+from pydantic import field_validator, model_validator, ConfigDict
 from pydantic_settings import BaseSettings
+
+# Example values from docs/samples must never reach a running server.
+_PLACEHOLDER = re.compile(
+    r"change.?me|example|placeholder|your|^<.*>$|^\$\{.*\}$|^(secret|password|admin|test|dev)$", re.I
+)
+_BCRYPT_HASH = re.compile(r"^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$")
+MIN_ADMIN_PASSWORD_LEN = 15  # NIST SP 800-63B-4: password-only login
+_DEV_ENVIRONMENTS = {"development", "dev", "local"}
+_KEY_HINT = 'python -c "import secrets; print(secrets.token_urlsafe(48))"'
 
 
 class Settings(BaseSettings):
+    # Unset or anything other than development/dev/local is treated as production (fail-closed).
+    ENVIRONMENT: str = "production"
     HF_API_TOKEN: str
     ALLOWED_ORIGINS: List[str] = ["*"]
     CACHE_TIMEOUT: int = 3600
@@ -23,8 +35,8 @@ class Settings(BaseSettings):
     
     # Admin account settings
     ADMIN_USERNAME: str = "admin"
-    ADMIN_PASSWORD: Optional[str] = None  # For development, set in .env
-    ADMIN_PASSWORD_HASH: Optional[str] = ""  # For production, set in .env
+    ADMIN_PASSWORD: Optional[str] = None  # Plain text, ENVIRONMENT=development only
+    ADMIN_PASSWORD_HASH: Optional[str] = ""  # bcrypt, required outside development
 
     # Storage settings
     STORAGE_TYPE: Optional[str] = None  # aws or ceph
@@ -71,12 +83,33 @@ class Settings(BaseSettings):
     KAGGLE_TIMEOUT: int = 30
     KAGGLE_DOWNLOAD_TIMEOUT: int = 300
 
+    @property
+    def is_development(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() in _DEV_ENVIRONMENTS
+
     @field_validator('SECRET_KEY')
     @classmethod
     def validate_secret_key(cls, v: str) -> str:
-        if not v or len(v) < 32:
-            raise ValueError("SECRET_KEY must be at least 32 characters long")
+        # HS256 needs a key of at least 256 bits (RFC 7518 3.2).
+        if len(v.encode()) < 32:
+            raise ValueError(f"SECRET_KEY must be at least 32 random bytes. Generate one: {_KEY_HINT}")
+        if _PLACEHOLDER.search(v) or len(set(v)) < 8:
+            raise ValueError(f"SECRET_KEY looks like an example or repeated value. Generate one: {_KEY_HINT}")
         return v
+
+    @model_validator(mode="after")
+    def validate_admin_credentials(self):
+        hash_value = (self.ADMIN_PASSWORD_HASH or "").strip()
+        if hash_value and not _BCRYPT_HASH.match(hash_value):
+            raise ValueError("ADMIN_PASSWORD_HASH must be a bcrypt hash. Generate one: python scripts/generate_password_hash.py")
+        if not self.is_development:
+            if not hash_value:
+                raise ValueError("ADMIN_PASSWORD_HASH is required unless ENVIRONMENT=development. Generate one: python scripts/generate_password_hash.py")
+            if self.ADMIN_PASSWORD:
+                raise ValueError("Plain-text ADMIN_PASSWORD is only allowed with ENVIRONMENT=development. Remove it and keep ADMIN_PASSWORD_HASH")
+        elif not hash_value and len(self.ADMIN_PASSWORD or "") < MIN_ADMIN_PASSWORD_LEN:
+            raise ValueError(f"ADMIN_PASSWORD must be at least {MIN_ADMIN_PASSWORD_LEN} characters (or set ADMIN_PASSWORD_HASH)")
+        return self
 
     @field_validator('HF_API_TOKEN')
     @classmethod
@@ -106,7 +139,8 @@ class Settings(BaseSettings):
             raise ValueError("TUS_MAX_FILE_SIZE must be between 1 byte and 5TB")
         return v
 
-    model_config = ConfigDict(env_file=".env")
+    # hide_input_in_errors keeps secret values out of startup error messages.
+    model_config = ConfigDict(env_file=".env", hide_input_in_errors=True)
 
 settings = Settings()
 

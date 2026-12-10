@@ -60,7 +60,9 @@ cp .env.sample .env
 
 ```env
 HF_API_TOKEN=your_huggingface_token
-SECRET_KEY=change-this-to-at-least-32-characters
+# 필수. 예시 문장, 32바이트 미만 값이면 서버가 기동하지 않습니다.
+# 생성: python -c "import secrets; print(secrets.token_urlsafe(48))"
+SECRET_KEY=
 
 # Kaggle 연동(선택, API 토큰은 Python 3.11+): 미설정시 market=kaggle 호출은 503 응답
 KAGGLE_API_TOKEN=
@@ -69,8 +71,12 @@ KAGGLE_USERNAME=
 KAGGLE_KEY=
 
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=admin123
+# 로컬 개발에서만 development. 비우면 운영으로 보고 아래 운영 기준을 적용합니다.
+ENVIRONMENT=development
+# 운영 필수(bcrypt): python scripts/generate_password_hash.py
 ADMIN_PASSWORD_HASH=
+# ENVIRONMENT=development에서만 사용. 15자 이상
+ADMIN_PASSWORD=
 
 STORAGE_TYPE=aws
 AWS_ACCESS_KEY_ID=...
@@ -78,7 +84,7 @@ AWS_SECRET_ACCESS_KEY=...
 AWS_REGION=ap-northeast-2
 ```
 
-- 프로덕션에서는 `ADMIN_PASSWORD` 대신 `ADMIN_PASSWORD_HASH` 사용을 권장합니다.
+- 운영(`ENVIRONMENT`가 `development`가 아님)에서는 `ADMIN_PASSWORD_HASH`가 필수이고, 평문 `ADMIN_PASSWORD`가 있으면 기동하지 않습니다.
 - Ceph를 쓰는 경우 `STORAGE_TYPE=ceph`와 `CEPH_*` 값을 설정합니다.
 - Redis를 쓰는 경우 `REDIS_HOST`, `REDIS_PORT`를 설정합니다.
 
@@ -113,13 +119,13 @@ docker-compose up -d
 ```bash
 curl -X POST http://localhost:8001/api/v1/auth/login \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "username=admin&password=admin123"
+  -d "username=admin&password=<관리자 비밀번호>"
 ```
 
 해시 비밀번호 생성:
 
 ```bash
-python scripts/generate_password_hash.py your_password
+python scripts/generate_password_hash.py   # 비밀번호는 프롬프트로 입력(15자 이상)
 ```
 
 ## 주요 API

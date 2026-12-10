@@ -60,7 +60,9 @@ Minimum values to review:
 
 ```env
 HF_API_TOKEN=your_huggingface_token
-SECRET_KEY=change-this-to-at-least-32-characters
+# Required. The server refuses to start with example text or fewer than 32 bytes.
+# Generate: python -c "import secrets; print(secrets.token_urlsafe(48))"
+SECRET_KEY=
 
 # Kaggle (optional; API tokens require Python 3.11+): market=kaggle returns 503 when unset
 KAGGLE_API_TOKEN=
@@ -69,8 +71,12 @@ KAGGLE_USERNAME=
 KAGGLE_KEY=
 
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=admin123
+# development only on local machines. Empty means production rules apply.
+ENVIRONMENT=development
+# Required in production (bcrypt): python scripts/generate_password_hash.py
 ADMIN_PASSWORD_HASH=
+# Used only with ENVIRONMENT=development. 15+ characters
+ADMIN_PASSWORD=
 
 STORAGE_TYPE=aws
 AWS_ACCESS_KEY_ID=...
@@ -78,7 +84,7 @@ AWS_SECRET_ACCESS_KEY=...
 AWS_REGION=ap-northeast-2
 ```
 
-- For production, prefer `ADMIN_PASSWORD_HASH` over `ADMIN_PASSWORD`.
+- Outside `ENVIRONMENT=development`, `ADMIN_PASSWORD_HASH` is required and a plain-text `ADMIN_PASSWORD` stops startup.
 - For Ceph, set `STORAGE_TYPE=ceph` and the `CEPH_*` variables.
 - For Redis/Tus, set `REDIS_HOST` and `REDIS_PORT`.
 
@@ -113,13 +119,13 @@ Login:
 ```bash
 curl -X POST http://localhost:8001/api/v1/auth/login \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "username=admin&password=admin123"
+  -d "username=admin&password=<admin-password>"
 ```
 
 Generate a password hash:
 
 ```bash
-python scripts/generate_password_hash.py your_password
+python scripts/generate_password_hash.py   # prompts for the password (15+ characters)
 ```
 
 ## Main API Areas
