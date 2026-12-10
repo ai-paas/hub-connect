@@ -86,6 +86,9 @@ AWS_REGION=ap-northeast-2
 
 - Outside `ENVIRONMENT=development`, `ADMIN_PASSWORD_HASH` is required and a plain-text `ADMIN_PASSWORD` stops startup.
 - The `download_dir` query only accepts a relative path under `DOWNLOAD_BASE_DIR`. With `DOWNLOAD_BASE_DIR` empty, `download_dir` requests return 400.
+- `/docs`, `/redoc` and `/openapi.json` are served only with `ENVIRONMENT=development`. Set `API_DOCS_ENABLED=true` if a server outside development really needs them.
+- Behind a gateway or reverse proxy, put its address in `FORWARDED_ALLOW_IPS`. `X-Forwarded-For` is trusted only from those peers; other requests are rate-limited by their connection address. Login has its own limit of 10 per minute per client.
+- Request bodies over `MAX_UPLOAD_SIZE` (default 10 GB) get 413. Login successes and failures go to `logs/audit.log` and the console (never the password).
 - For Ceph, set `STORAGE_TYPE=ceph` and the `CEPH_*` variables.
 - For Redis/Tus, set `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD`. Outside development the API refuses to start without `REDIS_PASSWORD`, and the Redis service in `docker-compose.yml` will not start without it either. That Redis disables the `default` user; the app logs in as `hub-connect`, limited to `PING`, `INFO`, `GET` and `SET` on `tus_upload:*` keys.
 
@@ -98,8 +101,8 @@ python run.py
 
 Endpoints:
 
-- Swagger UI: `http://localhost:8001/docs`
-- ReDoc: `http://localhost:8001/redoc`
+- Swagger UI: `http://localhost:8001/docs` (with `ENVIRONMENT=development`)
+- ReDoc: `http://localhost:8001/redoc` (with `ENVIRONMENT=development`)
 - Health: `http://localhost:8001/health`
 
 ### 3. Run with Docker

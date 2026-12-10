@@ -86,6 +86,9 @@ AWS_REGION=ap-northeast-2
 
 - 운영(`ENVIRONMENT`가 `development`가 아님)에서는 `ADMIN_PASSWORD_HASH`가 필수이고, 평문 `ADMIN_PASSWORD`가 있으면 기동하지 않습니다.
 - `download_dir` 쿼리는 `DOWNLOAD_BASE_DIR` 아래 상대 경로만 허용합니다. `DOWNLOAD_BASE_DIR`를 비우면 `download_dir` 요청은 400입니다.
+- `/docs`, `/redoc`, `/openapi.json`은 `ENVIRONMENT=development`일 때만 열립니다. 운영 서버에서 꼭 필요하면 `API_DOCS_ENABLED=true`로 켭니다.
+- 게이트웨이나 리버스 프록시 뒤에서 운영하면 `FORWARDED_ALLOW_IPS`에 그 주소를 넣습니다. 그 주소에서 온 요청만 `X-Forwarded-For`를 믿고, 나머지는 접속 주소로 속도 제한을 셉니다. 로그인은 클라이언트별 분당 10회로 따로 제한합니다.
+- 요청 본문은 `MAX_UPLOAD_SIZE`(기본 10GB)를 넘으면 413입니다. 로그인 성공과 실패는 `logs/audit.log`와 콘솔에 남습니다(비밀번호는 남기지 않음).
 - Ceph를 쓰는 경우 `STORAGE_TYPE=ceph`와 `CEPH_*` 값을 설정합니다.
 - Redis를 쓰는 경우 `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`를 설정합니다. 운영에서는 `REDIS_PASSWORD`가 없으면 기동하지 않고, `docker-compose.yml`의 Redis도 이 값이 없으면 시작하지 않습니다. compose의 Redis는 `default` 사용자를 끄고, 앱은 `tus_upload:*` 키에 `PING`, `INFO`, `GET`, `SET`만 쓰는 `hub-connect` 사용자로 접속합니다.
 
@@ -98,8 +101,8 @@ python run.py
 
 접속:
 
-- Swagger UI: `http://localhost:8001/docs`
-- ReDoc: `http://localhost:8001/redoc`
+- Swagger UI: `http://localhost:8001/docs` (`ENVIRONMENT=development`일 때)
+- ReDoc: `http://localhost:8001/redoc` (`ENVIRONMENT=development`일 때)
 - Health: `http://localhost:8001/health`
 
 ### 3. Docker 실행
