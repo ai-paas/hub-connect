@@ -105,6 +105,7 @@ Endpoints:
 ### 3. Run with Docker
 
 ```bash
+sudo chown -R 10001:10001 logs data   # the container runs as uid 10001 (non-root)
 docker-compose up -d
 ```
 

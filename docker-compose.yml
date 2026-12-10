@@ -83,11 +83,12 @@ services:
       - KAGGLE_TIMEOUT=${KAGGLE_TIMEOUT:-30}
       - KAGGLE_DOWNLOAD_TIMEOUT=${KAGGLE_DOWNLOAD_TIMEOUT:-300}
     
-    # Volume mounts
+    # Volume mounts. The container runs as uid 10001; on the host run once:
+    #   sudo chown -R 10001:10001 logs data
+    # .env is not mounted: env_file above already passes every value.
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
-      - ./.env:/app/.env:ro
     
     # Health check
     healthcheck:

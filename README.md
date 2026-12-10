@@ -105,6 +105,7 @@ python run.py
 ### 3. Docker 실행
 
 ```bash
+sudo chown -R 10001:10001 logs data   # 컨테이너는 uid 10001(비root)로 실행
 docker-compose up -d
 ```
 
