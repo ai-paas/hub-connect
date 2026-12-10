@@ -77,6 +77,12 @@ coverage.xml
 .env
 .env.local
 .env.*.local
+**/.env
+**/*.pem
+**/*.key
+
+# Agent worktrees (full repo copies)
+.claude/
 
 # Docker
 Dockerfile*
