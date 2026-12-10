@@ -168,3 +168,18 @@ AGENTS.md
 
 tests
 /docs/reports/
+
+# Runtime output: compose mounts ./data (DOWNLOAD_BASE_DIR usually lives under it)
+/data/
+
+# Benchmark output (benchmarks/performance_benchmark.py)
+/benchmarks/*.png
+/benchmarks/*.csv
+
+# Keys and cluster credentials
+*.pem
+*.key
+kubeconfig
+
+# AI agent settings
+.junie/

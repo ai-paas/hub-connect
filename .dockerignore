@@ -9,9 +9,9 @@ README_EN.md
 *.md
 docs/
 
-# Python
-__pycache__/
-*.py[cod]
+# Python (patterns here match from the context root only; ** reaches subfolders)
+**/__pycache__/
+**/*.py[cod]
 *$py.class
 *.so
 .Python
@@ -39,9 +39,11 @@ ENV/
 .venv/
 .env/
 
-# IDE
+# IDE and AI agent settings
 .vscode/
 .idea/
+.sonarlint/
+.junie/
 *.swp
 *.swo
 *~
@@ -62,8 +64,10 @@ logs/
 # Data directories (exclude from build, will be mounted as volume)
 data/
 
-# Testing
-.pytest_cache/
+# Testing and benchmark output
+**/.pytest_cache/
+benchmarks/*.png
+benchmarks/*.csv
 .coverage
 htmlcov/
 .tox/
