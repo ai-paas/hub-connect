@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     
     # Dataset download settings
     DATASET_DOWNLOAD_DIR: Optional[str] = None  # Custom download directory
+    # Only directory the download_dir query parameter may write under; unset disables download_dir.
+    DOWNLOAD_BASE_DIR: Optional[str] = None
 
     # Kaggle marketplace settings
     KAGGLE_API_TOKEN: Optional[str] = None

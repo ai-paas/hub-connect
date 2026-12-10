@@ -85,6 +85,7 @@ AWS_REGION=ap-northeast-2
 ```
 
 - Outside `ENVIRONMENT=development`, `ADMIN_PASSWORD_HASH` is required and a plain-text `ADMIN_PASSWORD` stops startup.
+- The `download_dir` query only accepts a relative path under `DOWNLOAD_BASE_DIR`. With `DOWNLOAD_BASE_DIR` empty, `download_dir` requests return 400.
 - For Ceph, set `STORAGE_TYPE=ceph` and the `CEPH_*` variables.
 - For Redis/Tus, set `REDIS_HOST` and `REDIS_PORT`.
 

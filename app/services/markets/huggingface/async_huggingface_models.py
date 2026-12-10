@@ -13,7 +13,7 @@ from huggingface_hub.utils import HfHubHTTPError
 
 from app.core.config import settings
 from app.core.logging import logger, log_external_api_call
-from app.utils.helpers import format_size
+from app.utils.helpers import format_size, resolve_download_dir
 from app.utils.parameter_utils import (
     build_huggingface_parameter_filter,
     format_parameter_display,
@@ -29,8 +29,8 @@ HUGGINGFACE_MODELS_JSON_URL = "https://huggingface.co/models-json"
 
 
 def _safe_download_target(download_dir: str, filename: str) -> str:
-    target_dir = os.path.abspath(os.path.expanduser(download_dir))
-    target_path = os.path.abspath(os.path.join(target_dir, filename))
+    target_dir = resolve_download_dir(download_dir)
+    target_path = os.path.realpath(os.path.join(target_dir, filename))
     if os.path.commonpath([target_dir, target_path]) != target_dir:
         raise HTTPException(status_code=400, detail="Invalid download filename")
     os.makedirs(os.path.dirname(target_path), exist_ok=True)
@@ -286,6 +286,9 @@ class AsyncHuggingFaceService:
         import shutil
         
         try:
+            # Validate the target before downloading anything
+            target_path = _safe_download_target(download_dir, filename) if download_dir else None
+
             # Download to cache first
             cached_path = await self._async_hf_api_call(
                 hf_hub_download,
@@ -293,10 +296,9 @@ class AsyncHuggingFaceService:
                 filename=filename,
                 token=settings.HF_API_TOKEN
             )
-            
+
             # If custom download directory specified, copy file there and return path info
-            if download_dir:
-                target_path = _safe_download_target(download_dir, filename)
+            if target_path:
                 await asyncio.to_thread(shutil.copy2, cached_path, target_path)
                 
                 # Return JSON with custom path info
@@ -518,6 +520,9 @@ class AsyncHuggingFaceService:
         import shutil
         
         try:
+            # Validate the target before downloading anything
+            target_path = _safe_download_target(download_dir, filename) if download_dir else None
+
             # Try without token first (for public repos)
             try:
                 cached_path = await self._async_hf_api_call(
@@ -537,12 +542,11 @@ class AsyncHuggingFaceService:
                     repo_type="dataset",
                     token=settings.HF_API_TOKEN
                 )
-            
+
             # If custom download directory specified, copy file there and return path info
-            if download_dir:
-                target_path = _safe_download_target(download_dir, filename)
+            if target_path:
                 await asyncio.to_thread(shutil.copy2, cached_path, target_path)
-                
+
                 # Return JSON with custom path info
                 return {
                     "download_type": "custom_path",
@@ -572,8 +576,8 @@ class AsyncHuggingFaceService:
         try:
             # If custom download directory specified, download directly there
             if download_dir:
-                target_dir = os.path.expanduser(download_dir)
-                
+                target_dir = resolve_download_dir(download_dir)
+
                 # Try without token first (for public repos)
                 try:
                     local_path = await self._async_hf_api_call(

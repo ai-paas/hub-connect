@@ -13,6 +13,7 @@ from starlette.background import BackgroundTask
 
 from app.core.config import settings
 from app.core.logging import logger
+from app.utils.helpers import resolve_download_dir
 from app.services.markets.kaggle.handle import (
     format_dataset_id,
     format_model_id,
@@ -723,6 +724,7 @@ class AsyncKaggleService:
         download_dir: Optional[str] = None,
     ):
         handle = parse_model_handle(model_id)
+        target_dir = resolve_download_dir(download_dir) if download_dir else None
         tmp_dir = tempfile.mkdtemp(prefix="kaggle_model_")
         cleanup_in_finally = True
         try:
@@ -739,9 +741,7 @@ class AsyncKaggleService:
                     detail=f"File not found in Kaggle model: {filename}",
                 )
 
-            if download_dir:
-                target_dir = os.path.expanduser(download_dir)
-                os.makedirs(target_dir, exist_ok=True)
+            if target_dir:
                 target_path = os.path.join(target_dir, os.path.basename(source_path))
                 await asyncio.to_thread(shutil.copy2, source_path, target_path)
                 return {
@@ -1008,6 +1008,7 @@ class AsyncKaggleService:
         download_dir: Optional[str] = None,
     ):
         handle = parse_dataset_handle(repo_id)
+        target_dir = resolve_download_dir(download_dir) if download_dir else None
         tmp_dir = tempfile.mkdtemp(prefix="kaggle_dataset_")
         cleanup_in_finally = True
         try:
@@ -1025,9 +1026,7 @@ class AsyncKaggleService:
                     detail=f"File not found in Kaggle dataset: {filename}",
                 )
 
-            if download_dir:
-                target_dir = os.path.expanduser(download_dir)
-                os.makedirs(target_dir, exist_ok=True)
+            if target_dir:
                 target_path = os.path.join(target_dir, os.path.basename(source_path))
                 await asyncio.to_thread(shutil.copy2, source_path, target_path)
                 return {
@@ -1064,7 +1063,7 @@ class AsyncKaggleService:
     ) -> Dict[str, Any]:
         handle = parse_dataset_handle(repo_id)
         target_dir = (
-            os.path.expanduser(download_dir)
+            resolve_download_dir(download_dir)
             if download_dir
             else tempfile.mkdtemp(prefix="kaggle_snapshot_")
         )
