@@ -72,8 +72,10 @@ app = FastAPI(
     title="HUB Connect API",
     description="API for connecting 3rd party models to AI-PaaS",
     version="0.1.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # Off outside development unless API_DOCS_ENABLED=true
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     redirect_slashes=False,
     lifespan=lifespan
 )
@@ -195,7 +197,7 @@ async def root():
         "| --- | --- |\n"
         "| status | 전체 서비스 상태입니다. `healthy`, `degraded`, `unhealthy` 중 하나입니다. |\n"
         "| timestamp | 상태 점검 시각의 Unix timestamp입니다. |\n"
-        "| services | Redis, storage, background cache 상태 상세입니다. |\n"
+        "| services | Redis, storage, background cache 상태입니다. 인증 없이 열려 있어 접속 정보나 세부 값은 싣지 않습니다. |\n"
         "| features | 기능별 사용 가능 여부입니다. |\n"
         "| features.model_search | 모델 검색 기능 사용 가능 여부입니다. |\n"
         "| features.tag_management | 태그 관리 기능 사용 가능 여부입니다. |\n"
@@ -213,29 +215,9 @@ async def root():
                         "status": "degraded",
                         "timestamp": 1776237164.551043,
                         "services": {
-                            "redis": {
-                                "status": "unavailable",
-                                "details": {
-                                    "connected": False,
-                                    "error": "Unable to retrieve Redis connection information",
-                                },
-                            },
-                            "storage": {
-                                "status": "available",
-                                "details": {
-                                    "initialized": True,
-                                    "services": {
-                                        "storage": {"status": "healthy", "bucket_count": 3}
-                                    },
-                                },
-                            },
-                            "background_cache": {
-                                "status": "running",
-                                "details": {
-                                    "is_running": True,
-                                    "refresh_interval": 3600,
-                                },
-                            },
+                            "redis": {"status": "unavailable"},
+                            "storage": {"status": "available"},
+                            "background_cache": {"status": "running"},
                         },
                         "features": {
                             "model_search": True,
@@ -252,7 +234,7 @@ async def root():
     },
 )
 async def health_check():
-    """Comprehensive health check for all services."""
+    """Health check for all services. Unauthenticated, so statuses only (no hosts, versions, errors)."""
     health_status = {
         "status": "healthy",
         "timestamp": time.time(),
@@ -260,19 +242,14 @@ async def health_check():
     }
     
     # Check Redis service
-    redis_info = await redis_service.get_connection_info()
     health_status["services"]["redis"] = {
-        "status": "available" if redis_service.is_available else "unavailable",
-        "details": redis_info
+        "status": "available" if redis_service.is_available else "unavailable"
     }
     
     # Check storage services
     try:
-        storage_status = await service_manager.get_health_status()
-        health_status["services"]["storage"] = {
-            "status": "available",
-            "details": storage_status
-        }
+        await service_manager.get_health_status()
+        health_status["services"]["storage"] = {"status": "available"}
     except Exception:
         logger.exception("Storage health check failed")
         health_status["services"]["storage"] = {
@@ -284,8 +261,7 @@ async def health_check():
     # Check background cache service
     cache_status = background_cache_service.get_cache_status()
     health_status["services"]["background_cache"] = {
-        "status": "running" if cache_status["is_running"] else "stopped",
-        "details": cache_status
+        "status": "running" if cache_status["is_running"] else "stopped"
     }
     
     # Feature availability
@@ -405,13 +381,16 @@ async def cache_refresh(
 # Create a prefix router
 prefix_router = APIRouter(prefix="/api/v1")
 
-# Include other routers in the prefix_router
+# Include other routers in the prefix_router.
+# Auth is enforced per router so a new route cannot ship without it (tests/test_security_followup.py).
+# auth (login) and tus (public /health; the Tus protocol router checks auth itself) stay as they are.
+require_user = [Depends(get_current_user)]
 prefix_router.include_router(auth.router, prefix="/auth", tags=["auth"])
-prefix_router.include_router(models.router, prefix="/models", tags=["models"])
-prefix_router.include_router(tags.router, prefix="/tags", tags=["tags"])
-prefix_router.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
-prefix_router.include_router(buckets_router)  # /api/v1/buckets (enhanced with new features)
-prefix_router.include_router(uploads_router)  # /api/v1/uploads (enhanced with cancel functionality)
+prefix_router.include_router(models.router, prefix="/models", tags=["models"], dependencies=require_user)
+prefix_router.include_router(tags.router, prefix="/tags", tags=["tags"], dependencies=require_user)
+prefix_router.include_router(datasets.router, prefix="/datasets", tags=["datasets"], dependencies=require_user)
+prefix_router.include_router(buckets_router, dependencies=require_user)  # /api/v1/buckets
+prefix_router.include_router(uploads_router, dependencies=require_user)  # /api/v1/uploads
 prefix_router.include_router(tus_router, prefix="/tus", tags=["tus"])
 
 

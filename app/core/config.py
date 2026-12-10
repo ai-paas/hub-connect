@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "production"
     HF_API_TOKEN: str
     ALLOWED_ORIGINS: List[str] = ["*"]
+
+    # Server exposure
+    HOST: str = "0.0.0.0"  # run.py bind address
+    # Peers whose X-Forwarded-For is trusted (uvicorn forwarded_allow_ips): comma list, "*" for any.
+    FORWARDED_ALLOW_IPS: str = "127.0.0.1"
+    # /docs, /redoc, /openapi.json. Unset means on only when ENVIRONMENT=development.
+    API_DOCS_ENABLED: Optional[bool] = None
     CACHE_TIMEOUT: int = 3600
     CACHE_REFRESH_INTERVAL: int = 3600  # Background cache refresh interval (seconds)
     GROUPS: List[str] = ["region", "other", "library", "license", "language", "dataset", "pipeline_tag", "deploy"]
@@ -90,6 +97,10 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return self.ENVIRONMENT.strip().lower() in _DEV_ENVIRONMENTS
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        return self.is_development if self.API_DOCS_ENABLED is None else self.API_DOCS_ENABLED
 
     @field_validator('SECRET_KEY')
     @classmethod
