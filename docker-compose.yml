@@ -1,7 +1,9 @@
 services:
   # Redis service for Tus upload state management
   redis:
-    image: redis:7-alpine
+    # Pinned by digest: Redis 7.4.12 on Alpine 3.22.8 (built 2026-11-09; fixes CVE-2025-49844).
+    # To update: docker buildx imagetools inspect redis:7.4-alpine, then replace tag and digest.
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: hub-connect-redis
     restart: unless-stopped
     
